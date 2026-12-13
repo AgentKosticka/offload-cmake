@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.18)
+project(hello LANGUAGES CXX)
+add_executable(hello main.cpp)
+enable_testing()
+add_test(NAME greeting COMMAND hello)
+set_tests_properties(greeting PROPERTIES PASS_REGULAR_EXPRESSION "Hello from Offload")

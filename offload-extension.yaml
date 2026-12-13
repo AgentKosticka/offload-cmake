@@ -1,0 +1,38 @@
+apiVersion: offload.dev/v1
+kind: Extension
+metadata:
+  id: offload/cmake
+  name: CMake
+  version: 1.0.0-beta.1
+  description: Build, test and cache CMake projects with GCC or Clang
+  license: Apache-2.0
+compatibility: {core: ">=1.0.0 <2.0.0"}
+detect: {files: [CMakeLists.txt]}
+environment:
+  image: sha256:2cc7846d3da55634e9bc40637d6775ec53f7140b784a209350c7bc524e464e80
+inputs:
+  compiler: {type: string, default: g++, choices: [g++, clang++]}
+  mode: {type: string, default: Release, choices: [Release, Debug]}
+permissions:
+  artifactWrite: [dist/]
+sync:
+  exclude: [build/, dist/, .cache/]
+caches:
+  - {id: compiler, path: /cache/ccache}
+actions:
+  build:
+    steps: &steps
+      - name: Configure
+        argv: [cmake, -S, ., -B, build, -G, Ninja, "-DCMAKE_BUILD_TYPE={{inputs.mode}}", "-DCMAKE_CXX_COMPILER={{inputs.compiler}}", -DCMAKE_CXX_COMPILER_LAUNCHER=ccache, -DCMAKE_C_COMPILER_LAUNCHER=ccache, -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=/workspace/build/bin]
+      - name: Compile
+        argv: [cmake, --build, build, --parallel, "4"]
+    artifacts:
+      - {from: "build/bin/**", to: dist/bin/}
+  test:
+    steps:
+      - argv: [ctest, --test-dir, build, --output-on-failure, --output-junit, results.xml]
+    artifacts:
+      - {from: build/results.xml, to: dist/results.xml}
+  clean:
+    steps:
+      - argv: [cmake, -E, remove_directory, build]
