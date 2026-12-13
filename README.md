@@ -4,20 +4,14 @@ An independent Apache-2.0 extension for CMake, GCC, Clang, Ninja, CTest and ccac
 
 ## Setup
 
-Install [Offload](https://github.com/AgentKosticka/Offload) and select your default server. Then install this extension and prepare the environment once. Replace `user@server` with the SSH destination of that same rootless Docker account.
+Run `offload setup user@host` with [Offload](https://github.com/AgentKosticka/Offload) on an amd64 server. From your project directory run
 
 ```sh
 offload extension install cmake
-git clone --branch v1.0.0-beta.1 https://github.com/AgentKosticka/offload-cmake
-cd offload-cmake
-bash prepare.sh user@server
-cd fixtures/hello
 offload build
-offload test
-./dist/bin/hello
 ```
 
-Read `environments/Dockerfile` and `prepare.sh` before running them. The helper sends only the Dockerfile over SSH, builds the image on the server and binds its immutable image ID to this extension on your default server. The manifest's example image digest is for a preloaded reference environment. The beta does not require access to any private registry.
+Docker pulls the digest-pinned public toolchain on first use. Allow several GiB for images and caches. The optional `prepare.sh` helper is for custom environments only.
 
 From your own project root, run `offload build --input compiler=clang++ --input mode=Debug` or accept the g++ and Release defaults. Run `offload clean` before switching compilers. The test action uses the configured build tree. Executables in `build/bin` and test results are returned under `dist`. Projects with custom output locations can add `--output 'build/myapp=dist/myapp'`. Build network access is disabled unless you explicitly add `--network`.
 

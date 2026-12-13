@@ -3,13 +3,14 @@ kind: Extension
 metadata:
   id: offload/cmake
   name: CMake
-  version: 1.0.0-beta.1
+  version: 1.0.0-beta.2
   description: Build, test and cache CMake projects with GCC or Clang
   license: Apache-2.0
 compatibility: {core: ">=1.0.0 <2.0.0"}
 detect: {files: [CMakeLists.txt]}
 environment:
-  image: sha256:2cc7846d3da55634e9bc40637d6775ec53f7140b784a209350c7bc524e464e80
+  image: dockcross/linux-x64-clang@sha256:a5531b6622e9bd2cdaded2ca2277b2ee399a209ad03d0b80b76a6ef7bea00956
+  env: {CCACHE_DIR: /cache/ccache, CMAKE_TOOLCHAIN_FILE: "", CC: gcc, CXX: g++}
 inputs:
   compiler: {type: string, default: g++, choices: [g++, clang++]}
   mode: {type: string, default: Release, choices: [Release, Debug]}
