@@ -3,14 +3,20 @@ kind: Extension
 metadata:
   id: offload/cmake
   name: CMake
-  version: 1.0.0-beta.2
+  version: 1.0.0-beta.3
   description: Build, test and cache CMake projects with GCC or Clang
   license: Apache-2.0
 compatibility: {core: ">=1.0.0 <2.0.0"}
 detect: {files: [CMakeLists.txt]}
+integration:
+  script: offload/ccache.cmake
+  cache: .cache/offload
+requires: {cmake: ">=3.21", ninja: ">=1.10", ccache: ">=4.7"}
 environment:
+  arch: amd64
+  provides: {cmake: "3.31.5", ninja: "1.12.1", ccache: "4.7.5"}
   image: dockcross/linux-x64-clang@sha256:a5531b6622e9bd2cdaded2ca2277b2ee399a209ad03d0b80b76a6ef7bea00956
-  env: {CCACHE_DIR: /cache/ccache, CMAKE_TOOLCHAIN_FILE: "", CC: gcc, CXX: g++}
+  env: {CCACHE_DIR: /cache/ccache, CCACHE_STATSLOG: /workspace/build/ccache.stats, CMAKE_TOOLCHAIN_FILE: "", CC: gcc, CXX: g++}
 inputs:
   compiler: {type: string, default: g++, choices: [g++, clang++]}
   mode: {type: string, default: Release, choices: [Release, Debug]}
@@ -22,18 +28,38 @@ caches:
   - {id: compiler, path: /cache/ccache}
 actions:
   build:
-    steps: &steps
-      - name: Configure
-        argv: [cmake, -S, ., -B, build, -G, Ninja, "-DCMAKE_BUILD_TYPE={{inputs.mode}}", "-DCMAKE_CXX_COMPILER={{inputs.compiler}}", -DCMAKE_CXX_COMPILER_LAUNCHER=ccache, -DCMAKE_C_COMPILER_LAUNCHER=ccache, -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=/workspace/build/bin]
-      - name: Compile
-        argv: [cmake, --build, build, --parallel, "4"]
-    artifacts:
-      - {from: "build/bin/**", to: dist/bin/}
-  test:
+    fresh: [dist/cmake.check_cache]
     steps:
+      - &remote
+        name: Configure
+        argv: [cmake, -S, ., -B, build, -G, Ninja, "-DCMAKE_BUILD_TYPE={{inputs.mode}}", "-DCMAKE_CXX_COMPILER={{inputs.compiler}}", -DOFFLOAD_WORKER=ON, -C, offload/ccache.cmake, -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=/workspace/build/bin]
+      - &prune
+        argv: [ninja, -C, build, -t, cleandead]
+      - &reset
+        argv: [cmake, -E, rm, -f, build/ccache.stats]
+      - &compile
+        name: Compile
+        argv: [cmake, --build, build, --parallel, "4"]
+      - &stats
+        argv: [ccache, --show-log-stats]
+        allowFailure: true
+    artifacts:
+      - {from: "build/offload-cache/?????????????????????????????????", to: dist/ccache/}
+      - {from: "build/bin/**", to: dist/bin/}
+      - {from: build/CMakeFiles/cmake.check_cache, to: dist/cmake.check_cache}
+  test:
+    fresh: [dist/results.xml]
+    steps:
+      - *remote
+      - *prune
+      - *reset
+      - *compile
+      - *stats
       - argv: [ctest, --test-dir, build, --output-on-failure, --output-junit, results.xml]
     artifacts:
+      - {from: "build/offload-cache/?????????????????????????????????", to: dist/ccache/}
       - {from: build/results.xml, to: dist/results.xml}
   clean:
+    clean: [build, test]
     steps:
       - argv: [cmake, -E, remove_directory, build]

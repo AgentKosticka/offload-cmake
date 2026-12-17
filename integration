@@ -1,0 +1,28 @@
+# Load with cmake -C offload/ccache.cmake. Keep each Ninja tree private.
+find_program(_offload_ccache ccache REQUIRED)
+if(OFFLOAD_WORKER)
+  set(_incoming "${CMAKE_SOURCE_DIR}/.cache/offload")
+  set(_store "${CMAKE_BINARY_DIR}/offload-cache")
+else()
+  set(_incoming "${CMAKE_SOURCE_DIR}/dist/ccache")
+  set(_store "${CMAKE_SOURCE_DIR}/.cache/offload")
+endif()
+file(MAKE_DIRECTORY "${_store}")
+file(GLOB _entries LIST_DIRECTORIES false "${_incoming}/*")
+foreach(_entry IN LISTS _entries)
+  get_filename_component(_name "${_entry}" NAME)
+  string(LENGTH "${_name}" _length)
+  if(_length EQUAL 33 AND _name MATCHES "^[0-9a-v]+$" AND NOT IS_SYMLINK "${_entry}" AND NOT EXISTS "${_store}/${_name}")
+    file(COPY_FILE "${_entry}" "${_store}/${_name}")
+  endif()
+endforeach()
+
+# Use preprocessed input, including system headers. Never trust a source-only
+# manifest from another machine. Keep absolute debug paths in the cache hash.
+set(_launcher "${CMAKE_COMMAND}" -E env LANG=C LC_ALL=C LC_CTYPE=C LC_MESSAGES=C
+    "CCACHE_BASEDIR=${CMAKE_SOURCE_DIR}" CCACHE_COMPILERCHECK=content
+    CCACHE_NODIRECT=1 CCACHE_RESHARE=1
+    "CCACHE_REMOTE_STORAGE=file://${_store}|layout=flat" "${_offload_ccache}")
+foreach(_lang C CXX)
+  set(CMAKE_${_lang}_COMPILER_LAUNCHER "${_launcher}" CACHE STRING "Offload ccache launcher" FORCE)
+endforeach()
